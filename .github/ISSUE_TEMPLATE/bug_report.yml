@@ -1,0 +1,25 @@
+name: Bug report
+description: Report an incorrect finding, missed rule file, or crash.
+title: "bug: "
+labels: [bug]
+body:
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: Paste a redacted instruction file and the command you ran.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: RuleLens and Node.js versions
+      placeholder: RuleLens 0.1.0, Node.js 22
+    validations:
+      required: true

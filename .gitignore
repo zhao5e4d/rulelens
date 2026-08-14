@@ -1,0 +1,6 @@
+node_modules/
+coverage/
+*.tgz
+rulelens-report.md
+.DS_Store
+Thumbs.db

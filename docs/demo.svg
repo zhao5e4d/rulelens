@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="520" viewBox="0 0 980 520" role="img" aria-labelledby="title desc">
+  <title id="title">RuleLens terminal demo</title>
+  <desc id="desc">RuleLens displays a score, an instruction map, and the effective rule stack for a TypeScript file.</desc>
+  <rect width="980" height="520" rx="18" fill="#0d1117"/>
+  <rect width="980" height="48" rx="18" fill="#161b22"/>
+  <rect y="30" width="980" height="18" fill="#161b22"/>
+  <circle cx="28" cy="24" r="7" fill="#ff5f56"/>
+  <circle cx="52" cy="24" r="7" fill="#ffbd2e"/>
+  <circle cx="76" cy="24" r="7" fill="#27c93f"/>
+  <text x="490" y="30" text-anchor="middle" fill="#8b949e" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="14">rulelens — demo</text>
+  <g font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="17">
+    <text x="28" y="83" fill="#d2a8ff" font-weight="700">RuleLens</text>
+    <text x="138" y="83" fill="#3fb950" font-weight="700">100/100</text>
+    <text x="240" y="83" fill="#c9d1d9">4 rule files</text>
+    <text x="28" y="113" fill="#3fb950">0 errors</text>
+    <text x="128" y="113" fill="#e3b341">0 warnings</text>
+    <text x="258" y="113" fill="#8b949e">0 info</text>
+    <text x="28" y="158" fill="#f0f6fc" font-weight="700">Instruction map</text>
+    <text x="46" y="190" fill="#58a6ff">Cursor</text>
+    <text x="215" y="190" fill="#8b949e">path</text>
+    <text x="380" y="190" fill="#c9d1d9">.cursor/rules/tests.mdc</text>
+    <text x="46" y="220" fill="#58a6ff">GitHub Copilot</text>
+    <text x="215" y="220" fill="#8b949e">path</text>
+    <text x="380" y="220" fill="#c9d1d9">.github/instructions/typescript.instructions.md</text>
+    <text x="46" y="250" fill="#58a6ff">AGENTS</text>
+    <text x="215" y="250" fill="#8b949e">hierarchical</text>
+    <text x="380" y="250" fill="#c9d1d9">AGENTS.md</text>
+    <text x="46" y="280" fill="#58a6ff">AGENTS</text>
+    <text x="215" y="280" fill="#8b949e">hierarchical</text>
+    <text x="380" y="280" fill="#c9d1d9">packages/api/AGENTS.md</text>
+    <text x="28" y="330" fill="#f0f6fc" font-weight="700">Effective rules for packages/api/src/auth.ts</text>
+    <text x="46" y="362" fill="#c9d1d9">1. AGENTS.md</text>
+    <text x="410" y="362" fill="#8b949e">AGENTS · hierarchical</text>
+    <text x="46" y="392" fill="#c9d1d9">2. packages/api/AGENTS.md</text>
+    <text x="410" y="392" fill="#8b949e">AGENTS · hierarchical</text>
+    <text x="46" y="422" fill="#c9d1d9">3. .github/instructions/typescript.instructions.md</text>
+    <text x="700" y="422" fill="#8b949e">Copilot · path</text>
+    <text x="28" y="472" fill="#f0f6fc" font-weight="700">Findings</text>
+    <text x="46" y="502" fill="#3fb950">✓ No issues found</text>
+  </g>
+</svg>

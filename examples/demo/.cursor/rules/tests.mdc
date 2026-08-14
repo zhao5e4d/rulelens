@@ -1,0 +1,5 @@
+---
+globs: "test/**/*.js"
+---
+
+- Use `node:test` for JavaScript tests.

@@ -1,0 +1,47 @@
+{
+  "name": "rulelens",
+  "version": "0.1.0",
+  "description": "See which AI coding instructions apply to any file. Lint AGENTS.md, CLAUDE.md, Cursor and Copilot rules offline.",
+  "type": "module",
+  "bin": {
+    "rulelens": "./src/cli.js"
+  },
+  "exports": "./src/index.js",
+  "files": [
+    "src",
+    "docs/demo.svg",
+    "action.yml",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "lint": "node --check src/analyzer.js && node --check src/catalog.js && node --check src/cli.js && node --check src/effective.js && node --check src/index.js && node --check src/matcher.js && node --check src/render.js",
+    "check": "npm run lint && npm test",
+    "prepublishOnly": "npm run check"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "agents-md",
+    "claude-md",
+    "copilot-instructions",
+    "cursor-rules",
+    "coding-agents",
+    "linter",
+    "ai-safety",
+    "developer-tools"
+  ],
+  "author": "zhao5e4d",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zhao5e4d/rulelens.git"
+  },
+  "bugs": {
+    "url": "https://github.com/zhao5e4d/rulelens/issues"
+  },
+  "homepage": "https://github.com/zhao5e4d/rulelens#readme"
+}
