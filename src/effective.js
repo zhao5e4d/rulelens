@@ -5,7 +5,7 @@ export function effectiveRules(files, targetPath) {
   if (!targetPath) return [];
   const target = normalizePath(targetPath);
   return files
-    .filter((file) => appliesTo(file, target))
+    .filter((file) => !file.issue && appliesTo(file, target))
     .sort((a, b) => specificity(a) - specificity(b) || a.relativePath.localeCompare(b.relativePath));
 }
 

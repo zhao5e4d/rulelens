@@ -24,12 +24,14 @@ runs:
         RULELENS_TARGET: ${{ inputs.target }}
         RULELENS_FAIL_ON: ${{ inputs.fail-on }}
       run: |
-        set +e
-        args=("$GITHUB_WORKSPACE" --format md --out /tmp/rulelens.md --fail-on "$RULELENS_FAIL_ON")
-        if [ -n "$RULELENS_TARGET" ]; then
+        report="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/rulelens-report.md"
+        workspace="${GITHUB_WORKSPACE:-.}"
+        args=("$workspace" --format md --out "$report" --fail-on "${RULELENS_FAIL_ON:-error}")
+        if [ -n "${RULELENS_TARGET:-}" ]; then
           args+=(--target "$RULELENS_TARGET")
         fi
-        node "$GITHUB_ACTION_PATH/src/cli.js" "${args[@]}"
+        set +e
+        node "${GITHUB_ACTION_PATH}/src/cli.js" "${args[@]}"
         status=$?
-        cat /tmp/rulelens.md >> "$GITHUB_STEP_SUMMARY"
+        node "${GITHUB_ACTION_PATH}/src/github-summary.js" "$report"
         exit "$status"

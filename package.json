@@ -17,7 +17,7 @@
   ],
   "scripts": {
     "test": "node --test",
-    "lint": "node --check src/analyzer.js && node --check src/catalog.js && node --check src/cli.js && node --check src/effective.js && node --check src/index.js && node --check src/matcher.js && node --check src/render.js",
+    "lint": "node --check src/analyzer.js && node --check src/catalog.js && node --check src/cli.js && node --check src/effective.js && node --check src/github-summary.js && node --check src/index.js && node --check src/matcher.js && node --check src/render.js",
     "check": "npm run lint && npm test",
     "prepublishOnly": "npm run check"
   },

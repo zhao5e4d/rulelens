@@ -53,11 +53,14 @@ Requires Node.js 18 or newer.
 | --- | --- |
 | `RL000` | No supported instruction file was found |
 | `RL101` | A path-specific rule has no `applyTo` or `globs` selector |
-| `RL201` | An `@file.md` import is broken or escapes the repository |
+| `RL102` | A path selector is an invalid or unparseable glob |
+| `RL201` | An `@file.md` import is broken, unreadable, or escapes the repository |
 | `RL301` | Prompt override, hidden-instruction, or exfiltration-like wording |
 | `RL302` | Dangerous shell patterns such as `curl | sh`, broad `rm -rf`, or `sudo` |
 | `RL303` | A possible live token or private key in an instruction file |
 | `RL401` | A rule file is large enough to crowd task context |
+| `RL402` | A rule file exceeds the size limit and was not fully analyzed |
+| `RL403` | An instruction path could not be read (permissions or I/O) |
 | `RL501` | Two rule files are duplicates or near-duplicates |
 | `RL601` | Separate files contain conflicting “use / do not use” guidance |
 

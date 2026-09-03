@@ -1,5 +1,7 @@
 import { relative, resolve } from "node:path";
 
+export const MAX_GLOB_PATTERN_LENGTH = 512;
+
 export function normalizePath(value) {
   return value.replaceAll("\\", "/").replace(/^\.\//, "");
 }
@@ -29,13 +31,38 @@ export function splitPatterns(value) {
   return patterns.map((part) => part.trim().replace(/^['"]|['"]$/g, "")).filter(Boolean);
 }
 
+export function isValidGlob(pattern) {
+  try {
+    globToRegExp(pattern);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function matchesAnyGlob(targetPath, patterns) {
   const target = normalizePath(targetPath);
-  return splitPatterns(patterns).some((pattern) => globToRegExp(pattern).test(target));
+  return splitPatterns(patterns).some((pattern) => {
+    try {
+      return globToRegExp(pattern).test(target);
+    } catch {
+      return false;
+    }
+  });
 }
 
 export function globToRegExp(pattern) {
+  if (typeof pattern !== "string" || pattern.length === 0 || pattern.length > MAX_GLOB_PATTERN_LENGTH) {
+    throw new Error("Invalid glob pattern");
+  }
+  if (/[\0\r\n]/.test(pattern)) {
+    throw new Error("Invalid glob pattern");
+  }
   const normalized = normalizePath(pattern);
+  if (!bracesAreBalanced(normalized)) {
+    throw new Error("Invalid glob pattern");
+  }
+
   let source = "";
   for (let index = 0; index < normalized.length; index += 1) {
     const char = normalized[index];
@@ -59,7 +86,7 @@ export function globToRegExp(pattern) {
         source += `(?:${choices.join("|")})`;
         index = end;
       } else {
-        source += "\\{";
+        throw new Error("Invalid glob pattern");
       }
     } else if ("\\.^$+()[]{}|".includes(char)) {
       source += `\\${char}`;
@@ -68,6 +95,18 @@ export function globToRegExp(pattern) {
     }
   }
   return new RegExp(`^${source}$`, "i");
+}
+
+function bracesAreBalanced(value) {
+  let depth = 0;
+  for (const char of value) {
+    if (char === "{") depth += 1;
+    else if (char === "}") {
+      depth -= 1;
+      if (depth < 0) return false;
+    }
+  }
+  return depth === 0;
 }
 
 function escapeRegex(value) {

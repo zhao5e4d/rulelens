@@ -5,9 +5,11 @@ import { effectiveRules } from "./effective.js";
 
 export function scanRepository(root = ".", options = {}) {
   const absoluteRoot = resolve(root);
-  const files = discoverRuleFiles(absoluteRoot);
-  const analysis = analyzeRules(absoluteRoot, files);
-  const effective = options.target ? effectiveRules(files, options.target) : [];
+  const problems = [];
+  const files = discoverRuleFiles(absoluteRoot, { problems, io: options.io });
+  const analysis = analyzeRules(absoluteRoot, files, { problems, io: options.io });
+  const usable = files.filter((file) => !file.issue);
+  const effective = options.target ? effectiveRules(usable, options.target) : [];
   return {
     root: absoluteRoot,
     target: options.target ?? null,
@@ -25,8 +27,10 @@ function publicFile(file) {
     kind: file.kind,
     selectors: file.frontmatter.applyTo || file.frontmatter.globs || null,
     lines: file.lineCount,
+    ...(file.issue ? { issue: file.issue.code } : {}),
   };
 }
 
 export { discoverRuleFiles } from "./catalog.js";
 export { effectiveRules } from "./effective.js";
+export { appendGithubSummary } from "./github-summary.js";

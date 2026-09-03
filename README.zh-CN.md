@@ -37,11 +37,14 @@ npx github:zhao5e4d/rulelens --target packages/api/src/auth.ts
 ## 能检查什么
 
 - 路径规则缺少 `applyTo` / `globs`
-- `@file.md` 导入断开或指向仓库外部
+- 路径选择器是无效或无法解析的 glob
+- `@file.md` 导入断开、不可读或指向仓库外部
 - 类似提示词覆盖、泄露隐藏指令或数据外传的文字
 - `curl | sh`、宽泛 `rm -rf`、`sudo` 等危险命令模式
 - 疑似真实 Token 或私钥
 - 过长、可能挤占任务上下文的规则文件
+- 超过分析体积上限而未完整读取的规则文件
+- 因权限或 I/O 错误无法读取的规则路径
 - 重复或高度相似的规则文件
 - 分散在不同文件中的 “use / do not use” 冲突
 

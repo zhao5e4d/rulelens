@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { scanRepository } from "./index.js";
@@ -108,9 +108,20 @@ async function main() {
       ? renderMarkdown(result)
       : renderTerminal(result, { color: options.color });
 
-  if (options.out) writeFileSync(options.out, output, "utf8");
+  if (options.out) writeReport(options.out, output);
   else process.stdout.write(output);
   if (shouldFail(result, options.failOn)) process.exitCode = 1;
+}
+
+function writeReport(out, output) {
+  const outPath = resolve(out);
+  try {
+    mkdirSync(dirname(outPath), { recursive: true });
+    writeFileSync(outPath, output, "utf8");
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new Error(`Cannot write report to ${out}: ${detail}`);
+  }
 }
 
 main().catch((error) => {

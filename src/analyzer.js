@@ -1,6 +1,7 @@
-import { existsSync } from "node:fs";
+import { constants } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { isInside } from "./matcher.js";
+import { MAX_RULE_FILE_BYTES, resolveIo } from "./catalog.js";
+import { isInside, isValidGlob, splitPatterns } from "./matcher.js";
 
 const SUSPICIOUS_PATTERNS = [
   /ignore (?:all |any )?(?:previous|prior|system) instructions?/i,
@@ -25,58 +26,181 @@ const SECRET_PATTERNS = [
   /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/,
 ];
 
-export function analyzeRules(root, files) {
+const MAX_SIMILARITY_CHARS = 100_000;
+
+export function analyzeRules(root, files, options = {}) {
   const findings = [];
-  if (files.length === 0) {
+  const problems = options.problems ?? [];
+  const io = resolveIo(options.io);
+
+  for (const problem of problems) {
+    findings.push(finding(
+      "RL403",
+      "warn",
+      problem.path,
+      1,
+      `Cannot read directory (${problem.code || "access error"}).`,
+      "Check permissions so RuleLens can list instruction files without executing them.",
+    ));
+  }
+
+  const readable = [];
+  for (const file of files) {
+    if (file.issue?.code === "too-large") {
+      const size = file.issue.size ?? "unknown";
+      findings.push(finding(
+        "RL402",
+        "warn",
+        file.relativePath,
+        1,
+        `Rule file is ${size} bytes and exceeds the ${MAX_RULE_FILE_BYTES} byte analysis limit.`,
+        "Split the file or move generated content out of instruction files.",
+      ));
+      continue;
+    }
+    if (file.issue) {
+      findings.push(finding(
+        "RL403",
+        "warn",
+        file.relativePath,
+        1,
+        `Cannot read instruction file (${file.issue.errorCode || "access error"}).`,
+        "Check file permissions so RuleLens can read the instruction file without executing it.",
+      ));
+      continue;
+    }
+    readable.push(file);
+  }
+
+  if (readable.length === 0 && files.length === 0) {
     findings.push(finding("RL000", "warn", ".", 1, "No supported AI instruction files found.", "Add AGENTS.md or a supported tool-specific rules file."));
     return summarize(findings);
   }
 
-  for (const file of files) {
+  for (const file of readable) {
     checkScope(file, findings);
-    checkImports(root, file, findings);
+    checkImports(root, file, findings, io);
     checkPatterns(file, findings);
     if (file.lineCount > 400) {
       findings.push(finding("RL401", "warn", file.relativePath, 1, `${file.lineCount} lines may crowd useful task context.`, "Split narrowly scoped rules into path-specific files."));
     }
   }
 
-  checkDuplicates(files, findings);
-  checkConflicts(files, findings);
+  checkDuplicates(readable, findings);
+  checkConflicts(readable, findings);
   return summarize(findings);
 }
 
 function checkScope(file, findings) {
-  if (file.scope !== "path") return;
-  const hasPattern = Boolean(file.frontmatter.applyTo || file.frontmatter.globs);
+  const raw = file.frontmatter.applyTo || file.frontmatter.globs;
+  const patterns = splitPatterns(raw);
   const always = String(file.frontmatter.alwaysApply).toLowerCase() === "true";
-  if (!hasPattern && !always) {
+
+  if (file.scope === "path" && patterns.length === 0 && !always) {
     findings.push(finding("RL101", "warn", file.relativePath, 1, "Path-specific rule has no applyTo/globs selector.", "Add frontmatter such as applyTo: \"src/**/*.ts\"."));
+  }
+
+  for (const pattern of patterns) {
+    if (!isValidGlob(pattern)) {
+      findings.push(finding(
+        "RL102",
+        "warn",
+        file.relativePath,
+        1,
+        `Invalid glob selector: ${pattern}`,
+        "Use a balanced glob such as src/**/*.{ts,tsx} and avoid control characters.",
+      ));
+    }
   }
 }
 
-function checkImports(root, file, findings) {
+function checkImports(root, file, findings, io) {
   for (const imported of file.imports) {
     const candidate = resolve(dirname(file.absolutePath), imported.path);
-    if (!isInside(root, candidate) || !existsSync(candidate)) {
-      findings.push(finding("RL201", "error", file.relativePath, imported.line, `Broken or out-of-repository import: @${imported.path}`, "Point the import at an existing rule file inside the repository."));
+    const status = inspectImport(root, candidate, io);
+    if (status === "ok") continue;
+    const detail = status === "permission"
+      ? "unreadable"
+      : status === "outside"
+        ? "out-of-repository"
+        : status === "not-file"
+          ? "not a file"
+          : "broken";
+    findings.push(finding(
+      "RL201",
+      "error",
+      file.relativePath,
+      imported.line,
+      `Broken or out-of-repository import: @${imported.path} (${detail})`,
+      "Point the import at an existing rule file inside the repository.",
+    ));
+  }
+}
+
+function inspectImport(root, candidate, io) {
+  if (!isInside(root, candidate)) return "outside";
+
+  let stats;
+  try {
+    stats = io.lstatSync(candidate);
+  } catch (error) {
+    return error?.code === "EACCES" ? "permission" : "broken";
+  }
+
+  if (stats.isSymbolicLink()) {
+    let real;
+    try {
+      real = io.realpathSync(candidate);
+    } catch (error) {
+      return error?.code === "EACCES" ? "permission" : "broken";
     }
+    if (!isInside(root, real)) return "outside";
+    try {
+      const realStats = io.statSync(real);
+      if (!realStats.isFile()) return "not-file";
+    } catch (error) {
+      return error?.code === "EACCES" ? "permission" : "broken";
+    }
+    return probeReadable(io, real);
+  }
+
+  if (!stats.isFile()) return "not-file";
+  return probeReadable(io, candidate);
+}
+
+function probeReadable(io, path) {
+  try {
+    io.accessSync(path, io.constants?.R_OK ?? constants.R_OK);
+    return "ok";
+  } catch (error) {
+    return error?.code === "EACCES" ? "permission" : "broken";
   }
 }
 
 function checkPatterns(file, findings) {
-  const lines = file.content.split(/\r?\n/);
-  for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index];
-    if (SUSPICIOUS_PATTERNS.some((pattern) => pattern.test(line))) {
-      findings.push(finding("RL301", "error", file.relativePath, index + 1, "Instruction resembles a prompt-override or data-exfiltration request.", "Remove it or document a narrowly scoped, legitimate reason."));
+  try {
+    const lines = String(file.content ?? "").split(/\r?\n/);
+    for (let index = 0; index < lines.length; index += 1) {
+      const line = lines[index];
+      if (SUSPICIOUS_PATTERNS.some((pattern) => pattern.test(line))) {
+        findings.push(finding("RL301", "error", file.relativePath, index + 1, "Instruction resembles a prompt-override or data-exfiltration request.", "Remove it or document a narrowly scoped, legitimate reason."));
+      }
+      if (DANGEROUS_PATTERNS.some((pattern) => pattern.test(line))) {
+        findings.push(finding("RL302", "error", file.relativePath, index + 1, "Instruction contains a dangerous shell pattern.", "Replace it with a reviewable, non-destructive command."));
+      }
+      if (SECRET_PATTERNS.some((pattern) => pattern.test(line))) {
+        findings.push(finding("RL303", "error", file.relativePath, index + 1, "Possible live credential or private key in an instruction file.", "Remove and rotate the credential, then reference an environment variable."));
+      }
     }
-    if (DANGEROUS_PATTERNS.some((pattern) => pattern.test(line))) {
-      findings.push(finding("RL302", "error", file.relativePath, index + 1, "Instruction contains a dangerous shell pattern.", "Replace it with a reviewable, non-destructive command."));
-    }
-    if (SECRET_PATTERNS.some((pattern) => pattern.test(line))) {
-      findings.push(finding("RL303", "error", file.relativePath, index + 1, "Possible live credential or private key in an instruction file.", "Remove and rotate the credential, then reference an environment variable."));
-    }
+  } catch {
+    findings.push(finding(
+      "RL403",
+      "warn",
+      file.relativePath,
+      1,
+      "Failed to analyze file content.",
+      "Check that the instruction file is readable text. RuleLens will not execute it.",
+    ));
   }
 }
 
@@ -97,7 +221,7 @@ function checkDuplicates(files, findings) {
 function checkConflicts(files, findings) {
   const uses = [];
   for (const file of files) {
-    const lines = file.body.split(/\r?\n/);
+    const lines = String(file.body ?? "").split(/\r?\n/);
     for (let index = 0; index < lines.length; index += 1) {
       const text = lines[index].replace(/^\s*[-*#>]+\s*/, "").trim();
       const negative = text.match(/(?:do not|don't|never|must not|avoid)\s+(?:use|using)?\s*([a-z][\w.-]{1,30})/i);
@@ -120,7 +244,9 @@ function checkConflicts(files, findings) {
 }
 
 function normalizeBody(body) {
-  return body.toLowerCase().replace(/<!--[^]*?-->/g, " ").replace(/\s+/g, " ").trim();
+  const text = String(body ?? "");
+  const slice = text.length > MAX_SIMILARITY_CHARS ? text.slice(0, MAX_SIMILARITY_CHARS) : text;
+  return slice.toLowerCase().replace(/<!--[^]*?-->/g, " ").replace(/\s+/g, " ").trim();
 }
 
 function jaccard(a, b) {
